@@ -1,0 +1,51 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "movimientos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "claveMes",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "anulado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fecha",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "cuotas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "anulado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "mesPrimeraCuota",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "recurrentes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "anulado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "desde",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

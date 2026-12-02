@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "26390211746",
+    "project_id": "financel-a6ef8",
+    "storage_bucket": "financel-a6ef8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:26390211746:android:b51476955a798f87693bfb",
+        "android_client_info": {
+          "package_name": "com.financel.app.financel"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "26390211746-2jp40vt71p9evkipcajdi00k41v049g4.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyARfv6Gs8xWP7Vkqfn1SB_OmJarF2Pgczg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "26390211746-2jp40vt71p9evkipcajdi00k41v049g4.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "26390211746-biqp177hjb5sj73qijnmbq4u4f2out18.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.financel.app.financel"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
