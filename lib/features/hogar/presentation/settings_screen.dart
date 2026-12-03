@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/localization/localization_service.dart';
 import '../../../widgets/household_selector_widget.dart';
+import '../../../widgets/language_picker_widget.dart';
 import '../domain/household.dart';
 import 'household_controller.dart';
+import 'initial_currency_dialog.dart';
 import '../../auth/presentation/auth_controller.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -135,6 +138,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       appBar: AppBar(
         title: const HouseholdSelectorWidget(),
         centerTitle: false,
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 8.0),
+            child: LanguagePickerWidget(),
+          ),
+        ],
       ),
       body: householdAsync.when(
         data: (household) {
@@ -227,6 +236,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ],
                       ],
                     ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Currency Configuration Section
+                Text('Monedas del Espacio de Trabajo', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.currency_exchange, color: Colors.indigo),
+                    title: Text(
+                      'Moneda Principal: ${household.primaryCurrency} (${household.primaryCurrencySymbol})'
+                      '${household.isDualCurrency ? " • Secundaria: ${household.secondaryCurrency} (${household.secondaryCurrencySymbol})" : ""}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    subtitle: const Text('Configura o cambia las divisas utilizadas en este espacio.'),
+                    trailing: const Icon(Icons.edit, size: 18),
+                    onTap: () => InitialCurrencyDialog.show(context, household),
                   ),
                 ),
                 const SizedBox(height: 20),

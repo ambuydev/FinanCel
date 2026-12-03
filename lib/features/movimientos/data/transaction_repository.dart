@@ -77,7 +77,7 @@ class TransactionRepository {
     return _controller.stream;
   }
 
-  /// Streams the 10 most recently created/loaded transactions
+  /// Streams the 10 most recently created/loaded transactions (excluding canceled ones)
   Stream<List<Transaction>> streamRecentTransactions(String householdId, {int limit = 10}) {
     if (_useFirebase) {
       return _firestore!
@@ -85,14 +85,18 @@ class TransactionRepository {
           .doc(householdId)
           .collection('movimientos')
           .orderBy('creadoEn', descending: true)
-          .limit(limit)
+          .limit(limit * 2)
           .snapshots()
           .map((snapshot) {
-        return snapshot.docs.map((doc) => Transaction.fromMap(doc.data(), doc.id)).toList();
+        return snapshot.docs
+            .map((doc) => Transaction.fromMap(doc.data(), doc.id))
+            .where((t) => !t.isCanceled)
+            .take(limit)
+            .toList();
       });
     }
     scheduleMicrotask(() {
-      final sorted = List<Transaction>.from(_inMemoryTransactions)
+      final sorted = List<Transaction>.from(_inMemoryTransactions.where((t) => !t.isCanceled))
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       _controller.add(List.unmodifiable(sorted.take(limit).toList()));
     });

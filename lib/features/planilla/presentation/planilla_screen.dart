@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../../core/localization/localization_service.dart';
 import '../../../widgets/brand_badge_widget.dart';
 import '../../../widgets/household_selector_widget.dart';
+import '../../../widgets/language_picker_widget.dart';
 import 'planilla_controller.dart';
 import '../domain/monto_centavos.dart';
 import '../domain/presupuesto_funciones_puras.dart';
@@ -23,8 +25,41 @@ import '../../auth/presentation/auth_controller.dart';
 class PlanillaScreen extends ConsumerWidget {
   const PlanillaScreen({super.key});
 
+  void _confirmDeleteTransaction(BuildContext context, WidgetRef ref, Transaction t) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Anular Movimiento'),
+        content: Text('¿Desea anular el movimiento "${t.concept}" de ${CurrencyFormatter.formatPair(t.amountUyu, t.amountUsd)}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(LocalizationService().text('cancelar')),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              final householdId = ref.read(currentHouseholdIdProvider);
+              await ref.read(transactionRepositoryProvider).cancelTransaction(householdId, t.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Movimiento "${t.concept}" anulado.')),
+                );
+              }
+            },
+            child: const Text('Anular'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(languageProvider); // Watch language changes
+    final loc = LocalizationService();
+
     final selectedMonth = ref.watch(selectedMonthProvider);
     final nextMonth = AppDateUtils.nextMonth(selectedMonth);
 
@@ -37,6 +72,11 @@ class PlanillaScreen extends ConsumerWidget {
 
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    // Active transactions for current month
+    final activeMonthTransactions = transactionsList.where((t) {
+      return !t.isCanceled && AppDateUtils.isSameMonth(t.month, selectedMonth);
+    }).toList();
 
     // Convert to pure domain models
     final movimientos = transactionsList
@@ -145,6 +185,12 @@ class PlanillaScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const HouseholdSelectorWidget(),
         centerTitle: false,
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 8.0),
+            child: LanguagePickerWidget(),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => TransactionFormDialog.show(context),
@@ -219,7 +265,7 @@ class PlanillaScreen extends ConsumerWidget {
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
-                                  'Mes Elegido: ${AppDateUtils.formatMonthFull(selectedMonth)}',
+                                  '${loc.text("mes_elegido")}: ${AppDateUtils.formatMonthFull(selectedMonth)}',
                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -242,10 +288,10 @@ class PlanillaScreen extends ConsumerWidget {
                       spacing: 12,
                       runSpacing: 8,
                       children: [
-                        _MetricItem(label: 'Gastos Total', value: gastosElegido, color: Colors.red),
-                        _MetricItem(label: 'Ingresos Total', value: ingresosElegido, color: Colors.green),
-                        _MetricItem(label: 'Pagado', value: pagadoElegido, color: Colors.blue),
-                        _MetricItem(label: 'Diferencia', value: diferenciaElegido, color: Colors.orange),
+                        _MetricItem(label: loc.text('gastos'), value: gastosElegido, color: Colors.red),
+                        _MetricItem(label: loc.text('ingresos'), value: ingresosElegido, color: Colors.green),
+                        _MetricItem(label: loc.text('pagado'), value: pagadoElegido, color: Colors.blue),
+                        _MetricItem(label: loc.text('diferencia'), value: diferenciaElegido, color: Colors.orange),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -267,7 +313,7 @@ class PlanillaScreen extends ConsumerWidget {
                                 const SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
-                                    'Saldo del Mes:',
+                                    '${loc.text("saldo")}:',
                                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -288,17 +334,81 @@ class PlanillaScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            // 3. Gastos por Categoría
+            // 3. Movimientos del Mes Registrados (Con Editar y Eliminar)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Gastos del Mes por Categoría', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${loc.text("ultimos_movimientos")} (${activeMonthTransactions.length})',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.add_circle, color: Colors.indigo),
+                          tooltip: 'Nuevo Movimiento',
+                          onPressed: () => TransactionFormDialog.show(context),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (activeMonthTransactions.isEmpty)
+                      Text(loc.text('sin_movimientos'), style: const TextStyle(color: Colors.grey, fontSize: 13))
+                    else
+                      ...activeMonthTransactions.map((t) {
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(t.concept, style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text('${t.category} • ${t.person}'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                CurrencyFormatter.formatPair(t.amountUyu, t.amountUsd),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: t.type == MovementType.income ? Colors.green : Colors.red,
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.edit, size: 18),
+                                tooltip: 'Editar',
+                                onPressed: () => TransactionFormDialog.show(context, transaction: t),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                tooltip: 'Anular / Eliminar',
+                                onPressed: () => _confirmDeleteTransaction(context, ref, t),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // 4. Gastos por Categoría
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(loc.text('gastos_categoria'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 12),
                     if (gastosPorCategoria.isEmpty)
-                      const Text('No hay gastos registrados por categoría en este mes.', style: TextStyle(color: Colors.grey, fontSize: 13))
+                      Text(loc.text('sin_gastos_categoria'), style: const TextStyle(color: Colors.grey, fontSize: 13))
                     else
                       ...gastosPorCategoria.entries.map((entry) {
                         return Padding(
@@ -331,17 +441,17 @@ class PlanillaScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            // 4. Ingresos por Persona
+            // 5. Ingresos por Persona
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Ingresos del Mes por Persona', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                    Text(loc.text('ingresos_persona'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 12),
                     if (incomeByPersonMap.isEmpty)
-                      const Text('No hay ingresos registrados en este mes.', style: TextStyle(color: Colors.grey, fontSize: 13))
+                      Text(loc.text('sin_ingresos_persona'), style: const TextStyle(color: Colors.grey, fontSize: 13))
                     else
                       ...incomeByPersonMap.entries.map((personEntry) {
                         return Padding(
@@ -376,7 +486,7 @@ class PlanillaScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
 
-            // 5. Mes Siguiente Card (Proyecciones de Tarjetas + Cuotas + Recurrentes)
+            // 6. Mes Siguiente Card (Proyecciones de Tarjetas + Cuotas + Recurrentes)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -388,7 +498,7 @@ class PlanillaScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            'Mes Siguiente (${AppDateUtils.formatMonthShort(nextMonth)}) - Proyección',
+                            '${loc.text("mes_siguiente_proyeccion")} (${AppDateUtils.formatMonthShort(nextMonth)})',
                             style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -401,10 +511,10 @@ class PlanillaScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    const Text('Tarjetas Proyectadas:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(loc.text('tarjetas_proyectadas'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     const SizedBox(height: 8),
                     if (projectionsNextMonth.isEmpty)
-                      const Text('No hay tarjetas proyectadas.', style: TextStyle(color: Colors.grey, fontSize: 13))
+                      Text(loc.text('sin_tarjetas_proyectadas'), style: const TextStyle(color: Colors.grey, fontSize: 13))
                     else
                       Wrap(
                         spacing: 8,
@@ -433,10 +543,10 @@ class PlanillaScreen extends ConsumerWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Detalle de Cuotas con "n/total":',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            loc.text('cuotas_activas'),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -444,7 +554,7 @@ class PlanillaScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     if (activeCuotasNextMonth.isEmpty)
-                      const Text('No hay cuotas activas para el mes siguiente.', style: TextStyle(color: Colors.grey, fontSize: 13))
+                      Text(loc.text('sin_cuotas_activas'), style: const TextStyle(color: Colors.grey, fontSize: 13))
                     else
                       ...activeCuotasNextMonth.map((c) {
                         final tag = '${numeroDeCuota(c, nextMonth)}/${c.totalCuotas}';
@@ -466,10 +576,10 @@ class PlanillaScreen extends ConsumerWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Lista de Recurrentes:',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            loc.text('debitos_recurrentes'),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -482,7 +592,7 @@ class PlanillaScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 4),
                     if (activeRecurrentesNextMonth.isEmpty)
-                      const Text('No hay débitos recurrentes activos para el mes siguiente.', style: TextStyle(color: Colors.grey, fontSize: 13))
+                      Text(loc.text('sin_debitos_recurrentes'), style: const TextStyle(color: Colors.grey, fontSize: 13))
                     else
                       ...activeRecurrentesNextMonth.map((r) {
                         return ListTile(

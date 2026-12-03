@@ -11,6 +11,7 @@ import '../../features/cuotas/presentation/installments_screen.dart';
 import '../../features/recurrentes/presentation/recurring_screen.dart';
 import '../../features/metas/presentation/goals_screen.dart';
 import '../../features/cuentas/presentation/accounts_screen.dart';
+import '../../features/proyectos/presentation/projects_screen.dart';
 import '../../features/mantenimiento/presentation/maintenance_screen.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/auth/presentation/auth_controller.dart';
@@ -77,6 +78,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: '/metas',
             name: 'metas',
             builder: (context, state) => const GoalsScreen(),
+          ),
+          GoRoute(
+            path: '/proyectos',
+            name: 'proyectos',
+            builder: (context, state) => const ProjectsScreen(),
           ),
           GoRoute(
             path: '/cargar',
@@ -147,6 +153,11 @@ final appRouter = GoRouter(
           path: '/metas',
           name: 'metas',
           builder: (context, state) => const GoalsScreen(),
+        ),
+        GoRoute(
+          path: '/proyectos',
+          name: 'proyectos',
+          builder: (context, state) => const ProjectsScreen(),
         ),
         GoRoute(
           path: '/cargar',

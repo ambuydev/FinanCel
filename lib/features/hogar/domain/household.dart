@@ -7,6 +7,10 @@ class Household {
   final List<String> members; // Display names
   final List<String> creditCards;
   final List<String> categories;
+  final String primaryCurrency;
+  final String primaryCurrencySymbol;
+  final String? secondaryCurrency;
+  final String? secondaryCurrencySymbol;
   final DateTime createdAt;
 
   static const List<String> defaultCards = [];
@@ -20,8 +24,15 @@ class Household {
     this.members = const [],
     this.creditCards = const [],
     this.categories = const [],
+    this.primaryCurrency = 'UYU',
+    this.primaryCurrencySymbol = r'$',
+    this.secondaryCurrency = 'USD',
+    this.secondaryCurrencySymbol = r'U$S',
     required this.createdAt,
   });
+
+  bool get hasCurrenciesConfigured => primaryCurrency.isNotEmpty;
+  bool get isDualCurrency => secondaryCurrency != null && secondaryCurrency!.isNotEmpty;
 
   Household copyWith({
     String? id,
@@ -32,6 +43,10 @@ class Household {
     List<String>? members,
     List<String>? creditCards,
     List<String>? categories,
+    String? primaryCurrency,
+    String? primaryCurrencySymbol,
+    String? secondaryCurrency,
+    String? secondaryCurrencySymbol,
     DateTime? createdAt,
   }) {
     return Household(
@@ -43,6 +58,10 @@ class Household {
       members: members ?? this.members,
       creditCards: creditCards ?? this.creditCards,
       categories: categories ?? this.categories,
+      primaryCurrency: primaryCurrency ?? this.primaryCurrency,
+      primaryCurrencySymbol: primaryCurrencySymbol ?? this.primaryCurrencySymbol,
+      secondaryCurrency: secondaryCurrency ?? this.secondaryCurrency,
+      secondaryCurrencySymbol: secondaryCurrencySymbol ?? this.secondaryCurrencySymbol,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -57,6 +76,10 @@ class Household {
       'miembros': members,
       'tarjetas': creditCards,
       'categorias': categories,
+      'monedaPrincipal': primaryCurrency,
+      'simboloMonedaPrincipal': primaryCurrencySymbol,
+      'monedaSecundaria': secondaryCurrency,
+      'simboloMonedaSecundaria': secondaryCurrencySymbol,
       'creadoEn': createdAt.toIso8601String(),
     };
   }
@@ -78,6 +101,10 @@ class Household {
       members: map['miembros'] != null ? List<String>.from(map['miembros']) : [],
       creditCards: map['tarjetas'] != null ? List<String>.from(map['tarjetas']) : const [],
       categories: map['categorias'] != null ? List<String>.from(map['categorias']) : const [],
+      primaryCurrency: map['monedaPrincipal'] ?? 'UYU',
+      primaryCurrencySymbol: map['simboloMonedaPrincipal'] ?? r'$',
+      secondaryCurrency: map['monedaSecundaria'] ?? 'USD',
+      secondaryCurrencySymbol: map['simboloMonedaSecundaria'] ?? r'U$S',
       createdAt: parseDate(map['creadoEn'], DateTime.now()),
     );
   }

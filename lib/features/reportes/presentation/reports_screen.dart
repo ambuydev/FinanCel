@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../widgets/household_selector_widget.dart';
+import '../../../widgets/language_picker_widget.dart';
 import '../domain/report_summary.dart';
 import 'reports_controller.dart';
 
@@ -20,6 +21,12 @@ class ReportsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const HouseholdSelectorWidget(),
         centerTitle: false,
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 8.0),
+            child: LanguagePickerWidget(),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),

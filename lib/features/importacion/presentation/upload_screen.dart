@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../widgets/household_selector_widget.dart';
+import '../../../widgets/language_picker_widget.dart';
 import '../domain/csv_service.dart';
 import 'csv_preview_dialog.dart';
 import '../../hogar/domain/concept_catalog.dart';
@@ -12,6 +13,9 @@ import '../../hogar/presentation/household_controller.dart';
 import '../../movimientos/domain/transaction.dart';
 import '../../movimientos/presentation/transaction_form_dialog.dart';
 import '../../planilla/presentation/planilla_controller.dart';
+import '../../proyectos/domain/project.dart';
+import '../../proyectos/presentation/projects_controller.dart';
+import '../../ai_assistant/presentation/voice_input_dialog.dart';
 
 class UploadScreen extends ConsumerStatefulWidget {
   const UploadScreen({super.key});
@@ -29,6 +33,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
   String _category = 'Sin categoría';
   late String _person;
   String? _cardMedia;
+  String? _selectedProjectId;
   late TextEditingController _amountUyuController;
   late TextEditingController _amountUsdController;
   late TransactionStatus _status;
@@ -65,6 +70,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       _conceptText = '';
       _person = 'Sin asignar';
       _cardMedia = null;
+      _selectedProjectId = null;
     });
   }
 
@@ -102,6 +108,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       amountUyu: uyu,
       amountUsd: usd,
       status: _status,
+      projectId: _selectedProjectId?.isEmpty == true ? null : _selectedProjectId,
       createdBy: 'usuario',
       createdAt: now,
       updatedAt: now,
@@ -118,6 +125,36 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
       );
       _resetForm();
     }
+  }
+
+  void _confirmDeleteTransaction(BuildContext context, Transaction t) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Anular Movimiento'),
+        content: Text('¿Desea anular el movimiento "${t.concept}" de ${CurrencyFormatter.formatPair(t.amountUyu, t.amountUsd)}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              final householdId = ref.read(currentHouseholdIdProvider);
+              await ref.read(transactionRepositoryProvider).cancelTransaction(householdId, t.id);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Movimiento "${t.concept}" anulado.')),
+                );
+              }
+            },
+            child: const Text('Anular'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showImportDialog(String entityType) {
@@ -200,9 +237,11 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
     final concepts = ref.watch(conceptsStreamProvider).value ?? [];
     final recentTxs = ref.watch(recentTransactionsStreamProvider).value ?? [];
+    final activeRecentTxs = recentTxs.where((t) => !t.isCanceled).toList();
     final allTxs = ref.watch(transactionsStreamProvider).value ?? [];
     final allInsts = ref.watch(installmentsStreamProvider).value ?? [];
     final allRecs = ref.watch(recurringStreamProvider).value ?? [];
+    final projects = ref.watch(projectsStreamProvider).value ?? [];
     final hasPendingWrites = ref.watch(pendingSyncStreamProvider).value ?? false;
 
     final members = ['Sin asignar', ...household.members];
@@ -221,6 +260,10 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
         title: HouseholdSelectorWidget(),
         centerTitle: false,
         actions: [
+          const Padding(
+            padding: EdgeInsets.only(right: 4.0),
+            child: LanguagePickerWidget(),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12.0),
             child: Chip(
@@ -257,9 +300,19 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Registro Rápido de Movimiento',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Registro Rápido de Movimiento',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.mic, color: Colors.purple),
+                            tooltip: 'Dictar por Voz',
+                            onPressed: () => VoiceInputDialog.show(context),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       SegmentedButton<MovementType>(
@@ -386,6 +439,18 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                         items: categoriesList.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                         onChanged: (val) => setState(() => _category = val!),
                       ),
+                      if (projects.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          value: _selectedProjectId ?? '',
+                          decoration: const InputDecoration(labelText: 'Proyecto / Obra (Opcional)', border: OutlineInputBorder()),
+                          items: [
+                            const DropdownMenuItem(value: '', child: Text('Ninguno (General)')),
+                            ...projects.where((p) => !p.isCanceled).map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))),
+                          ],
+                          onChanged: (val) => setState(() => _selectedProjectId = val),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       Row(
                         children: [
@@ -460,7 +525,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
-            if (recentTxs.isEmpty)
+            if (activeRecentTxs.isEmpty)
               const Card(
                 child: Padding(
                   padding: EdgeInsets.all(16.0),
@@ -468,7 +533,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                 ),
               )
             else
-              ...recentTxs.take(5).map((t) {
+              ...activeRecentTxs.take(5).map((t) {
                 return Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
@@ -487,7 +552,13 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                         ),
                         IconButton(
                           icon: const Icon(Icons.edit, size: 18),
+                          tooltip: 'Editar',
                           onPressed: () => TransactionFormDialog.show(context, transaction: t),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                          tooltip: 'Anular / Eliminar',
+                          onPressed: () => _confirmDeleteTransaction(context, t),
                         ),
                       ],
                     ),

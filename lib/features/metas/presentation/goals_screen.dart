@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/localization/localization_service.dart';
 import '../../../widgets/household_selector_widget.dart';
+import '../../../widgets/language_picker_widget.dart';
 import '../domain/goal.dart';
 import 'goals_controller.dart';
 import 'goal_form_dialog.dart';
@@ -33,12 +35,20 @@ class GoalsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(languageProvider); // Watch language changes
+    final loc = LocalizationService();
     final goalsAsync = ref.watch(goalsStreamProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const HouseholdSelectorWidget(),
         centerTitle: false,
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 8.0),
+            child: LanguagePickerWidget(),
+          ),
+        ],
       ),
       body: goalsAsync.when(
         data: (goals) {
@@ -51,7 +61,7 @@ class GoalsScreen extends ConsumerWidget {
                 children: [
                   const Icon(Icons.savings_outlined, size: 64, color: Colors.grey),
                   const SizedBox(height: 12),
-                  const Text('No hay metas de ahorro registradas en este hogar.', style: TextStyle(fontSize: 16)),
+                  Text(loc.text('sin_metas'), style: const TextStyle(fontSize: 16)),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => GoalFormDialog.show(context),

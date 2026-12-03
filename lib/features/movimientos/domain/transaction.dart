@@ -38,6 +38,7 @@ class Transaction {
   final double amountUsd;
   final TransactionStatus status;
   final String? note;
+  final String? projectId; // ID de Proyecto / Obra (opcional)
   final String createdBy;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -56,6 +57,7 @@ class Transaction {
     this.amountUsd = 0.0,
     this.status = TransactionStatus.real,
     this.note,
+    this.projectId,
     required this.createdBy,
     required this.createdAt,
     required this.updatedAt,
@@ -75,6 +77,7 @@ class Transaction {
     double? amountUsd,
     TransactionStatus? status,
     String? note,
+    String? projectId,
     String? createdBy,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -93,6 +96,7 @@ class Transaction {
       amountUsd: amountUsd ?? this.amountUsd,
       status: status ?? this.status,
       note: note ?? this.note,
+      projectId: projectId ?? this.projectId,
       createdBy: createdBy ?? this.createdBy,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -114,6 +118,7 @@ class Transaction {
       'montoUsd': amountUsd,
       'estado': status.name,
       'nota': note,
+      'proyectoId': projectId,
       'creadoPor': createdBy,
       'creadoEn': createdAt.toIso8601String(),
       'modificadoEn': updatedAt.toIso8601String(),
@@ -142,6 +147,7 @@ class Transaction {
       amountUsd: (map['montoUsd'] as num?)?.toDouble() ?? 0.0,
       status: TransactionStatus.fromString(map['estado'] ?? 'real'),
       note: map['nota'],
+      projectId: map['proyectoId'],
       createdBy: map['creadoPor'] ?? '',
       createdAt: parseDate(map['creadoEn'], DateTime.now()),
       updatedAt: parseDate(map['modificadoEn'], DateTime.now()),

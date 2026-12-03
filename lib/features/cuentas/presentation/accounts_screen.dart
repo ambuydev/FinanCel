@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/currency_formatter.dart';
+import '../../../core/localization/localization_service.dart';
 import '../../../widgets/brand_badge_widget.dart';
 import '../../../widgets/household_selector_widget.dart';
+import '../../../widgets/language_picker_widget.dart';
 import '../domain/account.dart';
 import 'accounts_controller.dart';
 import 'account_form_dialog.dart';
@@ -14,12 +16,20 @@ class AccountsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(languageProvider); // Watch language changes
+    final loc = LocalizationService();
     final accountsAsync = ref.watch(accountsStreamProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const HouseholdSelectorWidget(),
         centerTitle: false,
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 8.0),
+            child: LanguagePickerWidget(),
+          ),
+        ],
       ),
       body: accountsAsync.when(
         data: (accounts) {
@@ -42,7 +52,7 @@ class AccountsScreen extends ConsumerWidget {
                 children: [
                   const Icon(Icons.account_balance_outlined, size: 64, color: Colors.grey),
                   const SizedBox(height: 12),
-                  const Text('No hay cuentas registradas en este hogar.', style: TextStyle(fontSize: 16)),
+                  Text(loc.text('sin_cuentas'), style: const TextStyle(fontSize: 16)),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => AccountFormDialog.show(context),
@@ -67,13 +77,13 @@ class AccountsScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
-                            Icon(Icons.account_balance_wallet, color: Colors.white70, size: 20),
-                            SizedBox(width: 8),
+                            const Icon(Icons.account_balance_wallet, color: Colors.white70, size: 20),
+                            const SizedBox(width: 8),
                             Text(
-                              'Liquidez Total del Hogar',
-                              style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, fontSize: 14),
+                              loc.text('liquidez_total'),
+                              style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, fontSize: 14),
                             ),
                           ],
                         ),

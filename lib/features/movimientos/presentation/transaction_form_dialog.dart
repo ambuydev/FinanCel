@@ -6,17 +6,35 @@ import '../../hogar/domain/concept_catalog.dart';
 import '../../hogar/domain/household.dart';
 import '../../hogar/presentation/household_controller.dart';
 import '../../planilla/presentation/planilla_controller.dart';
+import '../../proyectos/domain/project.dart';
+import '../../proyectos/presentation/projects_controller.dart';
 import '../../../core/utils/date_utils.dart';
 
 class TransactionFormDialog extends ConsumerStatefulWidget {
   final Transaction? initialTransaction;
+  final String? initialProjectId;
+  final MovementType? initialType;
 
-  const TransactionFormDialog({super.key, this.initialTransaction});
+  const TransactionFormDialog({
+    super.key,
+    this.initialTransaction,
+    this.initialProjectId,
+    this.initialType,
+  });
 
-  static Future<void> show(BuildContext context, {Transaction? transaction}) {
+  static Future<void> show(
+    BuildContext context, {
+    Transaction? transaction,
+    String? initialProjectId,
+    MovementType? initialType,
+  }) {
     return showDialog(
       context: context,
-      builder: (context) => TransactionFormDialog(initialTransaction: transaction),
+      builder: (context) => TransactionFormDialog(
+        initialTransaction: transaction,
+        initialProjectId: initialProjectId,
+        initialType: initialType,
+      ),
     );
   }
 
@@ -34,9 +52,9 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
   late String _category;
   late String _person;
   String? _cardMedia;
+  String? _selectedProjectId;
   late TextEditingController _amountUyuController;
   late TextEditingController _amountUsdController;
-  late TransactionStatus _status;
   late TextEditingController _noteController;
 
   @override
@@ -45,16 +63,16 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
     final t = widget.initialTransaction;
     final selectedMonth = ref.read(selectedMonthProvider);
 
-    _type = t?.type ?? MovementType.expense;
+    _type = t?.type ?? widget.initialType ?? MovementType.expense;
     _month = t?.month ?? selectedMonth;
     _date = t?.date;
     _conceptController = TextEditingController(text: t?.concept ?? '');
     _category = t?.category ?? 'Sin categoría';
     _person = t?.person ?? 'Sin asignar';
     _cardMedia = t?.cardMedia;
+    _selectedProjectId = t?.projectId ?? widget.initialProjectId;
     _amountUyuController = TextEditingController(text: t != null && t.amountUyu > 0 ? t.amountUyu.toStringAsFixed(2) : '');
     _amountUsdController = TextEditingController(text: t != null && t.amountUsd > 0 ? t.amountUsd.toStringAsFixed(2) : '');
-    _status = t?.status ?? TransactionStatus.real;
     _noteController = TextEditingController(text: t?.note ?? '');
   }
 
@@ -79,19 +97,22 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
     final id = widget.initialTransaction?.id ?? const Uuid().v4();
     final now = DateTime.now();
 
+    final isProjectContext = _selectedProjectId != null && _selectedProjectId!.isNotEmpty;
+
     final tx = Transaction(
       id: id,
       month: AppDateUtils.firstDayOfMonth(_month),
       date: _date,
       type: _type,
       concept: _conceptController.text.trim(),
-      category: _category,
-      person: _person,
+      category: isProjectContext ? 'Proyecto' : _category,
+      person: isProjectContext ? 'Sin asignar' : _person,
       cardMedia: _cardMedia?.isEmpty == true ? null : _cardMedia,
       amountUyu: uyu,
       amountUsd: usd,
-      status: _status,
+      status: TransactionStatus.real,
       note: _noteController.text.trim().isEmpty ? null : _noteController.text.trim(),
+      projectId: isProjectContext ? _selectedProjectId : null,
       createdBy: widget.initialTransaction?.createdBy ?? 'user_demo',
       createdAt: widget.initialTransaction?.createdAt ?? now,
       updatedAt: now,
@@ -112,6 +133,8 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
           createdAt: DateTime.now(),
         );
 
+    final projects = ref.watch(projectsStreamProvider).value ?? [];
+
     final members = ['Sin asignar', ...household.members];
     final cards = ['', ...household.creditCards];
 
@@ -123,8 +146,24 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
       _category = categoriesList.first;
     }
 
+    final isProjectContext = _selectedProjectId != null && _selectedProjectId!.isNotEmpty;
+
     return AlertDialog(
-      title: Text(widget.initialTransaction == null ? 'Nuevo Movimiento' : 'Editar Movimiento'),
+      title: Row(
+        children: [
+          Icon(isProjectContext ? Icons.work : Icons.receipt_long, color: Colors.indigo),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              widget.initialTransaction == null
+                  ? (isProjectContext ? 'Registrar en Proyecto' : 'Nuevo Movimiento')
+                  : 'Editar Movimiento',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -135,7 +174,6 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
                 segments: const [
                   ButtonSegment(value: MovementType.expense, label: Text('Gasto'), icon: Icon(Icons.remove_circle_outline)),
                   ButtonSegment(value: MovementType.income, label: Text('Ingreso'), icon: Icon(Icons.add_circle_outline)),
-                  ButtonSegment(value: MovementType.payment, label: Text('Pago'), icon: Icon(Icons.payment)),
                 ],
                 selected: {_type},
                 onSelectionChanged: (set) {
@@ -149,40 +187,67 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
                 controller: _conceptController,
                 decoration: const InputDecoration(
                   labelText: 'Concepto *',
-                  hintText: 'Ej: Supermercado, Sueldo, VISA',
+                  hintText: 'Ej: Supermercado, Insumos, Flete',
                   border: OutlineInputBorder(),
                 ),
                 validator: (val) => val == null || val.trim().isEmpty ? 'Ingrese un concepto' : null,
               ),
+
+              // Hide Category Dropdown when transaction belongs to a Project
+              if (!isProjectContext) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: _category,
+                  decoration: const InputDecoration(labelText: 'Categoría', border: OutlineInputBorder()),
+                  items: categoriesList.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                  onChanged: (val) => setState(() => _category = val!),
+                ),
+              ],
+
+              if (projects.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: _selectedProjectId ?? '',
+                  decoration: const InputDecoration(labelText: 'Proyecto / Obra (Opcional)', border: OutlineInputBorder()),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Ninguno (General)')),
+                    ...projects.where((p) => !p.isCanceled).map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))),
+                  ],
+                  onChanged: (val) => setState(() => _selectedProjectId = val),
+                ),
+              ],
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _category,
-                decoration: const InputDecoration(labelText: 'Categoría', border: OutlineInputBorder()),
-                items: categoriesList.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                onChanged: (val) => setState(() => _category = val!),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _person,
-                      decoration: const InputDecoration(labelText: 'Persona', border: OutlineInputBorder()),
-                      items: members.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
-                      onChanged: (val) => setState(() => _person = val!),
+
+              if (isProjectContext) ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _cardMedia ?? '',
+                  decoration: const InputDecoration(labelText: 'Tarjeta/Medio Imputado (Opcional)', border: OutlineInputBorder()),
+                  items: cards.map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? 'Ninguna' : t))).toList(),
+                  onChanged: (val) => setState(() => _cardMedia = val),
+                ),
+              ] else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _person,
+                        decoration: const InputDecoration(labelText: 'Persona', border: OutlineInputBorder()),
+                        items: members.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                        onChanged: (val) => setState(() => _person = val!),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _cardMedia ?? '',
-                      decoration: const InputDecoration(labelText: 'Tarjeta/Medio', border: OutlineInputBorder()),
-                      items: cards.map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? 'Ninguna' : t))).toList(),
-                      onChanged: (val) => setState(() => _cardMedia = val),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _cardMedia ?? '',
+                        decoration: const InputDecoration(labelText: 'Tarjeta/Medio', border: OutlineInputBorder()),
+                        items: cards.map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? 'Ninguna' : t))).toList(),
+                        onChanged: (val) => setState(() => _cardMedia = val),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -210,13 +275,6 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<TransactionStatus>(
-                initialValue: _status,
-                decoration: const InputDecoration(labelText: 'Estado', border: OutlineInputBorder()),
-                items: TransactionStatus.values.map((s) => DropdownMenuItem(value: s, child: Text(s.displayName))).toList(),
-                onChanged: (val) => setState(() => _status = val!),
               ),
               const SizedBox(height: 12),
               TextFormField(
