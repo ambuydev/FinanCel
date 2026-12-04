@@ -201,7 +201,7 @@ class _ReceiptScannerDialogState extends ConsumerState<ReceiptScannerDialog> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              res?.processedByAi == true ? 'PROCESADO CON FIREBASE AI LOGIC (financel-a6ef8)' : 'PROCESADO CON OCR LOCAL',
+                              res?.processedByAi == true ? 'PROCESADO CON GEMINI VISION AI (financel-a6ef8)' : 'PROCESADO CON OCR LOCAL',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
