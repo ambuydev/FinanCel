@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/localization/localization_service.dart';
 import '../domain/transaction.dart';
 import '../../hogar/domain/concept_catalog.dart';
 import '../../hogar/domain/household.dart';
@@ -125,6 +126,9 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(languageProvider);
+    final loc = LocalizationService();
+
     final household = ref.watch(householdStreamProvider).value ??
         Household(
           id: 'demo',
@@ -156,8 +160,8 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
           Expanded(
             child: Text(
               widget.initialTransaction == null
-                  ? (isProjectContext ? 'Registrar en Proyecto' : 'Nuevo Movimiento')
-                  : 'Editar Movimiento',
+                  ? (isProjectContext ? loc.text('registrar_en_proyecto') : loc.text('nuevo_movimiento'))
+                  : loc.text('editar_movimiento'),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               overflow: TextOverflow.ellipsis,
             ),
@@ -171,9 +175,9 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
             mainAxisSize: MainAxisSize.min,
             children: [
               SegmentedButton<MovementType>(
-                segments: const [
-                  ButtonSegment(value: MovementType.expense, label: Text('Gasto'), icon: Icon(Icons.remove_circle_outline)),
-                  ButtonSegment(value: MovementType.income, label: Text('Ingreso'), icon: Icon(Icons.add_circle_outline)),
+                segments: [
+                  ButtonSegment(value: MovementType.expense, label: Text(loc.text('gastos')), icon: const Icon(Icons.remove_circle_outline)),
+                  ButtonSegment(value: MovementType.income, label: Text(loc.text('ingresos')), icon: const Icon(Icons.add_circle_outline)),
                 ],
                 selected: {_type},
                 onSelectionChanged: (set) {
@@ -185,10 +189,10 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
               const SizedBox(height: 16),
               TextFormField(
                 controller: _conceptController,
-                decoration: const InputDecoration(
-                  labelText: 'Concepto *',
+                decoration: InputDecoration(
+                  labelText: loc.text('concepto'),
                   hintText: 'Ej: Supermercado, Insumos, Flete',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) => val == null || val.trim().isEmpty ? 'Ingrese un concepto' : null,
               ),
@@ -198,7 +202,7 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: _category,
-                  decoration: const InputDecoration(labelText: 'Categoría', border: OutlineInputBorder()),
+                  decoration: InputDecoration(labelText: loc.text('categoria'), border: const OutlineInputBorder()),
                   items: categoriesList.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                   onChanged: (val) => setState(() => _category = val!),
                 ),
@@ -208,9 +212,9 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: _selectedProjectId ?? '',
-                  decoration: const InputDecoration(labelText: 'Proyecto / Obra (Opcional)', border: OutlineInputBorder()),
+                  decoration: InputDecoration(labelText: loc.text('proyecto_obra_opcional'), border: const OutlineInputBorder()),
                   items: [
-                    const DropdownMenuItem(value: '', child: Text('Ninguno (General)')),
+                    DropdownMenuItem(value: '', child: Text(loc.text('ninguno_general'))),
                     ...projects.where((p) => !p.isCanceled).map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))),
                   ],
                   onChanged: (val) => setState(() => _selectedProjectId = val),
@@ -221,8 +225,8 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
               if (isProjectContext) ...[
                 DropdownButtonFormField<String>(
                   initialValue: _cardMedia ?? '',
-                  decoration: const InputDecoration(labelText: 'Tarjeta/Medio Imputado (Opcional)', border: OutlineInputBorder()),
-                  items: cards.map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? 'Ninguna' : t))).toList(),
+                  decoration: InputDecoration(labelText: '${loc.text("tarjeta_medio")} (Opcional)', border: const OutlineInputBorder()),
+                  items: cards.map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? loc.text('ninguna') : t))).toList(),
                   onChanged: (val) => setState(() => _cardMedia = val),
                 ),
               ] else ...[
@@ -231,7 +235,7 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: _person,
-                        decoration: const InputDecoration(labelText: 'Persona', border: OutlineInputBorder()),
+                        decoration: InputDecoration(labelText: loc.text('persona'), border: const OutlineInputBorder()),
                         items: members.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
                         onChanged: (val) => setState(() => _person = val!),
                       ),
@@ -240,8 +244,8 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: _cardMedia ?? '',
-                        decoration: const InputDecoration(labelText: 'Tarjeta/Medio', border: OutlineInputBorder()),
-                        items: cards.map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? 'Ninguna' : t))).toList(),
+                        decoration: InputDecoration(labelText: loc.text('tarjeta_medio'), border: const OutlineInputBorder()),
+                        items: cards.map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? loc.text('ninguna') : t))).toList(),
                         onChanged: (val) => setState(() => _cardMedia = val),
                       ),
                     ),
@@ -255,9 +259,9 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
                     child: TextFormField(
                       controller: _amountUyuController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: r'Monto ($ UYU)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: loc.text('monto_uyu'),
+                        border: const OutlineInputBorder(),
                         prefixText: r'$ ',
                       ),
                     ),
@@ -267,9 +271,9 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
                     child: TextFormField(
                       controller: _amountUsdController,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: r'Monto (U$S USD)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: loc.text('monto_usd'),
+                        border: const OutlineInputBorder(),
                         prefixText: r'U$S ',
                       ),
                     ),
@@ -279,9 +283,9 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _noteController,
-                decoration: const InputDecoration(
-                  labelText: 'Nota (Opcional)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.text('nota_opcional'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ],
@@ -291,11 +295,11 @@ class _TransactionFormDialogState extends ConsumerState<TransactionFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: Text(loc.text('cancelar')),
         ),
         ElevatedButton(
           onPressed: _save,
-          child: const Text('Guardar'),
+          child: Text(loc.text('guardar')),
         ),
       ],
     );

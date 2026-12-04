@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../../core/localization/localization_service.dart';
 import '../../../widgets/household_selector_widget.dart';
 import '../../../widgets/language_picker_widget.dart';
 import '../domain/csv_service.dart';
@@ -16,6 +17,7 @@ import '../../planilla/presentation/planilla_controller.dart';
 import '../../proyectos/domain/project.dart';
 import '../../proyectos/presentation/projects_controller.dart';
 import '../../ai_assistant/presentation/voice_input_dialog.dart';
+import '../../ai_assistant/presentation/receipt_scanner_dialog.dart';
 
 class UploadScreen extends ConsumerStatefulWidget {
   const UploadScreen({super.key});
@@ -136,7 +138,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancelar'),
+            child: Text(LocalizationService().text('cancelar')),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
@@ -197,7 +199,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancelar'),
+              child: Text(LocalizationService().text('cancelar')),
             ),
             ElevatedButton(
               onPressed: () {
@@ -227,6 +229,9 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(languageProvider);
+    final loc = LocalizationService();
+
     final household = ref.watch(householdStreamProvider).value ??
         Household(
           id: 'demo',
@@ -303,23 +308,34 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Registro Rápido de Movimiento',
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                          Expanded(
+                            child: Text(
+                              loc.text('registro_rapido'),
+                              style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.mic, color: Colors.purple),
-                            tooltip: 'Dictar por Voz',
-                            onPressed: () => VoiceInputDialog.show(context),
+                          Row(
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.camera_alt, color: Colors.indigo),
+                                tooltip: 'Escanear Ticket por Foto',
+                                onPressed: () => ReceiptScannerDialog.show(context),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.mic, color: Colors.purple),
+                                tooltip: 'Dictar por Voz',
+                                onPressed: () => VoiceInputDialog.show(context),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       SegmentedButton<MovementType>(
-                        segments: const [
-                          ButtonSegment(value: MovementType.expense, label: Text('Gasto'), icon: Icon(Icons.remove_circle_outline)),
-                          ButtonSegment(value: MovementType.income, label: Text('Ingreso'), icon: Icon(Icons.add_circle_outline)),
-                          ButtonSegment(value: MovementType.payment, label: Text('Pago'), icon: Icon(Icons.payment)),
+                        segments: [
+                          ButtonSegment(value: MovementType.expense, label: Text(loc.text('gastos')), icon: const Icon(Icons.remove_circle_outline)),
+                          ButtonSegment(value: MovementType.income, label: Text(loc.text('ingresos')), icon: const Icon(Icons.add_circle_outline)),
                         ],
                         selected: {_type},
                         onSelectionChanged: (set) {
@@ -376,11 +392,11 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                           return TextFormField(
                             controller: controller,
                             focusNode: focusNode,
-                            decoration: const InputDecoration(
-                              labelText: 'Concepto (Buscar del Catálogo) *',
+                            decoration: InputDecoration(
+                              labelText: '${loc.text("concepto")}',
                               hintText: 'Ej: Supermercado, Sueldo, VISA',
-                              prefixIcon: Icon(Icons.search),
-                              border: OutlineInputBorder(),
+                              prefixIcon: const Icon(Icons.search),
+                              border: const OutlineInputBorder(),
                             ),
                             onChanged: (val) {
                               setState(() => _conceptText = val);
@@ -435,7 +451,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                       const SizedBox(height: 12),
                       DropdownButtonFormField<String>(
                         value: _category,
-                        decoration: const InputDecoration(labelText: 'Categoría', border: OutlineInputBorder()),
+                        decoration: InputDecoration(labelText: loc.text('categoria'), border: const OutlineInputBorder()),
                         items: categoriesList.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                         onChanged: (val) => setState(() => _category = val!),
                       ),
@@ -443,9 +459,9 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                         const SizedBox(height: 12),
                         DropdownButtonFormField<String>(
                           value: _selectedProjectId ?? '',
-                          decoration: const InputDecoration(labelText: 'Proyecto / Obra (Opcional)', border: OutlineInputBorder()),
+                          decoration: InputDecoration(labelText: loc.text('proyecto_obra_opcional'), border: const OutlineInputBorder()),
                           items: [
-                            const DropdownMenuItem(value: '', child: Text('Ninguno (General)')),
+                            DropdownMenuItem(value: '', child: Text(loc.text('ninguno_general'))),
                             ...projects.where((p) => !p.isCanceled).map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))),
                           ],
                           onChanged: (val) => setState(() => _selectedProjectId = val),
@@ -458,9 +474,9 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                             child: TextFormField(
                               controller: _amountUyuController,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: const InputDecoration(
-                                labelText: r'Monto ($ UYU) *',
-                                border: OutlineInputBorder(),
+                              decoration: InputDecoration(
+                                labelText: '${loc.text("monto_uyu")} *',
+                                border: const OutlineInputBorder(),
                                 prefixText: r'$ ',
                               ),
                             ),
@@ -470,9 +486,9 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                             child: TextFormField(
                               controller: _amountUsdController,
                               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              decoration: const InputDecoration(
-                                labelText: r'Monto (U$S Opcional)',
-                                border: OutlineInputBorder(),
+                              decoration: InputDecoration(
+                                labelText: loc.text('monto_usd'),
+                                border: const OutlineInputBorder(),
                                 prefixText: r'U$S ',
                               ),
                             ),
@@ -485,7 +501,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               initialValue: _person,
-                              decoration: const InputDecoration(labelText: 'Persona', border: OutlineInputBorder()),
+                              decoration: InputDecoration(labelText: loc.text('persona'), border: const OutlineInputBorder()),
                               items: members.map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
                               onChanged: (val) => setState(() => _person = val!),
                             ),
@@ -494,8 +510,8 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                           Expanded(
                             child: DropdownButtonFormField<String>(
                               initialValue: _cardMedia ?? '',
-                              decoration: const InputDecoration(labelText: 'Tarjeta/Medio', border: OutlineInputBorder()),
-                              items: cards.map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? 'Ninguna' : t))).toList(),
+                              decoration: InputDecoration(labelText: loc.text('tarjeta_medio'), border: const OutlineInputBorder()),
+                              items: cards.map((t) => DropdownMenuItem(value: t, child: Text(t.isEmpty ? loc.text('ninguna') : t))).toList(),
                               onChanged: (val) => setState(() => _cardMedia = val),
                             ),
                           ),
@@ -509,7 +525,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                           foregroundColor: Colors.white,
                         ),
                         icon: const Icon(Icons.save),
-                        label: const Text('Guardar Movimiento', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        label: Text(loc.text('guardar_movimiento'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                         onPressed: _submit,
                       ),
                     ],
@@ -521,15 +537,15 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
 
             // Recent Transactions List
             Text(
-              'Últimos Movimientos Registrados',
+              loc.text('ultimos_movimientos'),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             if (activeRecentTxs.isEmpty)
-              const Card(
+              Card(
                 child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: Text('No hay movimientos registrados recientemente.'),
+                  padding: const EdgeInsets.all(16.0),
+                  child: Text(loc.text('sin_movimientos')),
                 ),
               )
             else
@@ -601,7 +617,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                               builder: (context) => AlertDialog(
                                 title: const Text('CSV Movimientos Exportado'),
                                 content: SingleChildScrollView(child: SelectableText(csv)),
-                                actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cerrar'))],
+                                actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(loc.text('cancelar')))],
                               ),
                             );
                           },
@@ -616,7 +632,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                               builder: (context) => AlertDialog(
                                 title: const Text('CSV Cuotas Exportado'),
                                 content: SingleChildScrollView(child: SelectableText(csv)),
-                                actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cerrar'))],
+                                actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(loc.text('cancelar')))],
                               ),
                             );
                           },
@@ -631,7 +647,7 @@ class _UploadScreenState extends ConsumerState<UploadScreen> {
                               builder: (context) => AlertDialog(
                                 title: const Text('CSV Recurrentes Exportado'),
                                 content: SingleChildScrollView(child: SelectableText(csv)),
-                                actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cerrar'))],
+                                actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(loc.text('cancelar')))],
                               ),
                             );
                           },

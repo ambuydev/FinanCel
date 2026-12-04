@@ -28,6 +28,10 @@
 	<string>FinanCel necesita acceso al micrófono para dictar movimientos de gastos e ingresos por voz.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>FinanCel utiliza el reconocimiento de voz para transcribir tus dictados financieros de forma automática.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>FinanCel necesita acceso a la cámara para escanear tickets y recibos de compras.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FinanCel necesita acceso a la galería para seleccionar comprobantes de pago.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

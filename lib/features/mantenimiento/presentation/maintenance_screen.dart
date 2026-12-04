@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/localization/localization_service.dart';
 import '../data/maintenance_service.dart';
 import '../../planilla/presentation/planilla_controller.dart';
 import '../../hogar/presentation/household_controller.dart';
@@ -35,19 +36,19 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
     setState(() => _isLoading = true);
     try {
       final householdId = ref.read(currentHouseholdIdProvider);
+      final txs = ref.read(transactionsStreamProvider).value ?? [];
       final txRepo = ref.read(transactionRepositoryProvider);
-      final transactions = ref.read(transactionsStreamProvider).value ?? [];
 
-      final updatedCount = await _service.normalizeTransactions(
-        transactions: transactions,
+      final cleanedCount = await _service.normalizeTransactions(
+        transactions: txs,
         householdId: householdId,
         txRepo: txRepo,
       );
 
       if (mounted) {
         _showReportDialog(
-          'Normalización Finalizada',
-          'Se limpiaron e inspeccionaron $updatedCount movimientos en la base de datos del hogar.',
+          'Normalización Completada',
+          'Se procesaron y limpiaron $cleanedCount movimientos con éxito.',
         );
       }
     } catch (e) {
@@ -94,9 +95,9 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                 child: const Text('Cancelar'),
               ),
               ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(true),
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.deepOrange, foregroundColor: Colors.white),
-                child: const Text('Unificar Duplicados'),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Unificar'),
               ),
             ],
           ),
@@ -150,9 +151,12 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(languageProvider);
+    final loc = LocalizationService();
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mantenimiento y Sanidad de la BD'),
+        title: Text(loc.text('mantenimiento_bd')),
       ),
       body: Stack(
         children: [
@@ -165,23 +169,25 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.cleaning_services, color: Colors.indigo),
-                          SizedBox(width: 8),
-                          Text('Normalización de Texto y Descripciones', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          const Icon(Icons.cleaning_services, color: Colors.indigo),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(loc.text('normalizacion_texto'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Limpia espacios adicionales y caracteres de formato en conceptos e importaciones CSV.',
-                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                      Text(
+                        loc.text('limpiar_espacios_desc'),
+                        style: const TextStyle(color: Colors.grey, fontSize: 13),
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: _isLoading ? null : _runNormalization,
                         icon: const Icon(Icons.play_arrow),
-                        label: const Text('Ejecutar Normalización'),
+                        label: Text(loc.text('ejecutar_normalizacion')),
                       ),
                     ],
                   ),
@@ -195,23 +201,25 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.content_copy, color: Colors.deepOrange),
-                          SizedBox(width: 8),
-                          Text('Detección y Unificación de Duplicados', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          const Icon(Icons.content_copy, color: Colors.deepOrange),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(loc.text('deteccion_duplicados'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Busca registros idénticos creados por doble importación de archivos CSV y los unifica.',
-                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                      Text(
+                        loc.text('duplicados_desc'),
+                        style: const TextStyle(color: Colors.grey, fontSize: 13),
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: _isLoading ? null : _runDuplicateDetection,
                         icon: const Icon(Icons.search),
-                        label: const Text('Buscar y Unificar Duplicados'),
+                        label: Text(loc.text('buscar_unificar_duplicados')),
                       ),
                     ],
                   ),
@@ -225,23 +233,25 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.verified, color: Colors.teal),
-                          SizedBox(width: 8),
-                          Text('Auditoría de Consistencia de Cuotas', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          const Icon(Icons.fact_check, color: Colors.teal),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(loc.text('auditoria_cuotas'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Verifica que el número total de cuotas y los montos registrados sean consistentes.',
-                        style: TextStyle(color: Colors.grey, fontSize: 13),
+                      Text(
+                        loc.text('auditoria_desc'),
+                        style: const TextStyle(color: Colors.grey, fontSize: 13),
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         onPressed: _isLoading ? null : _runInstallmentAudit,
-                        icon: const Icon(Icons.fact_check),
-                        label: const Text('Auditar Cuotas'),
+                        icon: const Icon(Icons.assessment),
+                        label: Text(loc.text('auditar_cuotas')),
                       ),
                     ],
                   ),
@@ -252,7 +262,9 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
           if (_isLoading)
             Container(
               color: Colors.black26,
-              child: const Center(child: CircularProgressIndicator()),
+              child: const Center(
+                child: CircularProgressIndicator(),
+              ),
             ),
         ],
       ),

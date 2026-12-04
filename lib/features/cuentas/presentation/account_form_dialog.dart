@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/localization/localization_service.dart';
 import '../domain/account.dart';
 import 'accounts_controller.dart';
 import '../../hogar/presentation/household_controller.dart';
@@ -103,6 +104,9 @@ class _AccountFormDialogState extends ConsumerState<AccountFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(languageProvider);
+    final loc = LocalizationService();
+
     return AlertDialog(
       title: Row(
         children: [
@@ -110,7 +114,7 @@ class _AccountFormDialogState extends ConsumerState<AccountFormDialog> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              widget.account != null ? 'Editar Cuenta' : 'Nueva Cuenta',
+              widget.account != null ? loc.text('editar_cuenta') : loc.text('nueva_cuenta'),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               overflow: TextOverflow.ellipsis,
             ),
@@ -126,49 +130,49 @@ class _AccountFormDialogState extends ConsumerState<AccountFormDialog> {
             children: [
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre de la Cuenta (Ej: BROU) *',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: '${loc.text("nombre_cuenta")} *',
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) => val == null || val.trim().isEmpty ? 'Ingrese el nombre' : null,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _accountType,
-                decoration: const InputDecoration(
-                  labelText: 'Tipo de Cuenta',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.text('tipo_cuenta'),
+                  border: const OutlineInputBorder(),
                 ),
-                items: const [
-                  DropdownMenuItem(value: 'BANK', child: Text('Banco / Institución')),
-                  DropdownMenuItem(value: 'CASH', child: Text('Efectivo / Caja')),
-                  DropdownMenuItem(value: 'WALLET', child: Text('Billetera Electrónica')),
-                  DropdownMenuItem(value: 'OTHER', child: Text('Otro')),
+                items: [
+                  DropdownMenuItem(value: 'BANK', child: Text(loc.text('banco_institucion'))),
+                  const DropdownMenuItem(value: 'CASH', child: Text('Efectivo / Caja')),
+                  const DropdownMenuItem(value: 'WALLET', child: Text('Billetera Electrónica')),
+                  const DropdownMenuItem(value: 'OTHER', child: Text('Otro')),
                 ],
                 onChanged: (val) => setState(() => _accountType = val!),
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _cardMedia,
-                decoration: const InputDecoration(
-                  labelText: 'Institución / Marca (Para Insignia)',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.text('institucion_marca'),
+                  border: const OutlineInputBorder(),
                   hintText: 'Seleccione o deje en blanco',
                 ),
                 items: [
-                  const DropdownMenuItem(value: null, child: Text('Ninguna')),
+                  DropdownMenuItem(value: null, child: Text(loc.text('ninguna'))),
                   ..._suggestedEntities.map((e) => DropdownMenuItem(value: e, child: Text(e))),
                 ],
                 onChanged: (val) => setState(() => _cardMedia = val),
               ),
               const SizedBox(height: 16),
-              const Text('Moneda de la Cuenta:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              Text(loc.text('moneda_cuenta'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
               const SizedBox(height: 8),
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'UYU', label: Text('UYU (\$)')),
-                  ButtonSegment(value: 'USD', label: Text('USD (U\$S)')),
-                  ButtonSegment(value: 'BIMONETARY', label: Text('Ambas')),
+                segments: [
+                  const ButtonSegment(value: 'UYU', label: Text('UYU (\$)')),
+                  const ButtonSegment(value: 'USD', label: Text('USD (U\$S)')),
+                  ButtonSegment(value: 'BIMONETARY', label: Text(loc.text('ambas'))),
                 ],
                 selected: {_currency},
                 onSelectionChanged: (val) => setState(() => _currency = val.first),
@@ -178,9 +182,9 @@ class _AccountFormDialogState extends ConsumerState<AccountFormDialog> {
                 TextFormField(
                   controller: _amountUyuController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Saldo Inicial en Pesos (\$) *',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: '${loc.text("saldo_inicial_pesos")}',
+                    border: const OutlineInputBorder(),
                     hintText: '0.00',
                   ),
                 ),
@@ -204,11 +208,11 @@ class _AccountFormDialogState extends ConsumerState<AccountFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: Text(loc.text('cancelar')),
         ),
         ElevatedButton(
           onPressed: _save,
-          child: const Text('Guardar'),
+          child: Text(loc.text('guardar')),
         ),
       ],
     );

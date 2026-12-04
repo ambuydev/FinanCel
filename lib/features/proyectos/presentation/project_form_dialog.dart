@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/localization/localization_service.dart';
 import '../domain/project.dart';
 import 'projects_controller.dart';
 import '../../hogar/presentation/household_controller.dart';
@@ -96,6 +97,9 @@ class _ProjectFormDialogState extends ConsumerState<ProjectFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(languageProvider);
+    final loc = LocalizationService();
+
     return AlertDialog(
       title: Row(
         children: [
@@ -103,7 +107,7 @@ class _ProjectFormDialogState extends ConsumerState<ProjectFormDialog> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              widget.project != null ? 'Editar Proyecto' : 'Nuevo Proyecto / Obra',
+              widget.project != null ? loc.text('editar_proyecto') : loc.text('nuevo_proyecto'),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               overflow: TextOverflow.ellipsis,
             ),
@@ -119,28 +123,28 @@ class _ProjectFormDialogState extends ConsumerState<ProjectFormDialog> {
             children: [
               TextFormField(
                 controller: _nameController,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre del Proyecto / Obra *',
+                decoration: InputDecoration(
+                  labelText: loc.text('nombre_proyecto'),
                   hintText: 'Ej: Instalación Invernadero A',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) => val == null || val.trim().isEmpty ? 'Ingrese un nombre de proyecto' : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: _clientController,
-                decoration: const InputDecoration(
-                  labelText: 'Cliente / Propietario (Opcional)',
+                decoration: InputDecoration(
+                  labelText: loc.text('cliente_propietario'),
                   hintText: 'Ej: Juan Pérez',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<ProjectStatus>(
                 initialValue: _status,
-                decoration: const InputDecoration(
-                  labelText: 'Estado del Proyecto',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.text('estado_proyecto'),
+                  border: const OutlineInputBorder(),
                 ),
                 items: ProjectStatus.values.map((s) => DropdownMenuItem(value: s, child: Text(s.displayName))).toList(),
                 onChanged: (val) => setState(() => _status = val!),
@@ -177,9 +181,9 @@ class _ProjectFormDialogState extends ConsumerState<ProjectFormDialog> {
               TextFormField(
                 controller: _notesController,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Notas / Detalles de Cotización',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: loc.text('notas_cotizacion'),
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ],
@@ -189,11 +193,11 @@ class _ProjectFormDialogState extends ConsumerState<ProjectFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: Text(loc.text('cancelar')),
         ),
         ElevatedButton(
           onPressed: _save,
-          child: const Text('Guardar'),
+          child: Text(loc.text('guardar')),
         ),
       ],
     );

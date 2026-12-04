@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../../core/utils/currency_formatter.dart';
 import '../../../core/utils/date_utils.dart';
+import '../../../core/localization/localization_service.dart';
 import '../../../widgets/household_selector_widget.dart';
 import '../../../widgets/language_picker_widget.dart';
 import '../domain/report_summary.dart';
@@ -13,6 +14,9 @@ class ReportsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(languageProvider);
+    final loc = LocalizationService();
+
     final summary = ref.watch(reportSummaryProvider);
     final lastMonth = summary.lastMonthMetrics;
     final history = summary.monthlyHistory;
@@ -35,7 +39,7 @@ class ReportsScreen extends ConsumerWidget {
           children: [
             // 1. Resumen del último mes con datos
             Text(
-              'Resumen del Último Mes con Datos (${lastMonth != null ? AppDateUtils.formatMonthFull(lastMonth.month) : "Sin datos"})',
+              '${loc.text("resumen_ultimo_mes")} (${lastMonth != null ? AppDateUtils.formatMonthFull(lastMonth.month) : "Sin datos"})',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
@@ -43,34 +47,33 @@ class ReportsScreen extends ConsumerWidget {
             const SizedBox(height: 24),
 
             // 2. Gráfico de Líneas: Ingresos vs Gastos por mes
-            Text('Ingresos vs Gastos por Mes (UYU)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            Text('${loc.text("ingresos_vs_gastos_mes")} (UYU)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             _buildIncomeVsExpenseLineChart(context, history),
             const SizedBox(height: 24),
 
-            // 3. Columnas del Saldo Mensual
-            Text('Saldo Mensual (UYU)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            // 3. Gráfico de Barras: Saldo Mensual
+            Text('${loc.text("saldo_mensual")} (UYU)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             _buildMonthlyBalanceBarChart(context, history),
             const SizedBox(height: 24),
 
-            // 4. Columnas Apiladas: Gastos por Categoría por Mes
-            Text('Gastos por Categoría por Mes (UYU)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            // 4. Gráfico de Torta: Gastos por Categoría
+            Text('${loc.text("gastos_categoria")} (UYU)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            _buildStackedCategoryExpensesChart(context, history),
+            _buildCategoryExpensePieChart(context, lastMonth?.expensesByCategory),
             const SizedBox(height: 24),
 
-            // 5. Columnas Apiladas: Tarjetas por Mes
-            Text('Tarjetas por Mes (UYU)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            // 5. Gráfico de Barras Apiladas: Tarjetas por Mes
+            Text('${loc.text("tarjetas_por_mes")} (UYU)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            _buildStackedCardsChart(context, history),
+            _buildCardMonthlyBarChart(context, history),
             const SizedBox(height: 24),
 
-            // 6. Ingresos por Persona y por Origen
-            Text('Ingresos por Persona y Origen', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+            // 6. Ingresos por Persona y Origen
+            Text(loc.text('ingresos_persona_origen'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            _buildIncomeByPersonTable(context, lastMonth),
-            const SizedBox(height: 24),
+            _buildIncomeByPersonCards(context, lastMonth?.incomeByPersonAndOrigin),
           ],
         ),
       ),
@@ -78,188 +81,137 @@ class ReportsScreen extends ConsumerWidget {
   }
 
   Widget _buildLastMonthSummaryCards(BuildContext context, MonthlyReportMetrics? metrics, int negativeMonths) {
+    final loc = LocalizationService();
     if (metrics == null) {
-      return const Card(
+      return Card(
         child: Padding(
-          padding: EdgeInsets.all(16.0),
-          child: Text('No hay datos suficientes para generar el resumen del mes.'),
+          padding: const EdgeInsets.all(16.0),
+          child: Text(loc.text('sin_datos_resumen')),
         ),
       );
     }
 
-    final saldoColor = metrics.balanceUyu >= 0 ? Colors.green[700] : Colors.red[700];
-
-    return Semantics(
-      label: 'Tarjetas de resumen del último mes con datos',
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: _buildMetricCard(
-                  label: 'Ingresos',
-                  value: CurrencyFormatter.formatUyu(metrics.incomeUyu),
-                  icon: Icons.arrow_upward,
-                  color: Colors.green[800]!,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildMetricCard(
-                  label: 'Gastos',
-                  value: CurrencyFormatter.formatUyu(metrics.expenseUyu),
-                  icon: Icons.arrow_downward,
-                  color: Colors.red[800]!,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _buildMetricCard(
-                  label: 'Saldo',
-                  value: CurrencyFormatter.formatUyu(metrics.balanceUyu),
-                  icon: Icons.account_balance,
-                  color: saldoColor!,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildMetricCard(
-                  label: '% Gasto en Tarjetas',
-                  value: '${metrics.cardExpensePercentage.toStringAsFixed(1)}%',
-                  icon: Icons.credit_card,
-                  color: Colors.indigo,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Card(
-            color: Colors.red[50],
-            child: ListTile(
-              leading: const Icon(Icons.warning_amber, color: Colors.red),
-              title: const Text('Meses Históricos con Saldo Negativo', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              trailing: Chip(
-                label: Text('$negativeMonths ${negativeMonths == 1 ? "mes" : "meses"}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                backgroundColor: Colors.red[700],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMetricCard({required String label, required String value, required IconData icon, required Color color}) {
-    return Card(
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Row(
+    return Column(
+      children: [
+        Row(
           children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: color.withValues(alpha: 0.12),
-              child: Icon(icon, color: color, size: 18),
+            Expanded(
+              child: _MetricSummaryCard(
+                title: loc.text('gastos'),
+                amountUyu: metrics.expenseUyu,
+                amountUsd: 0.0,
+                color: Colors.red,
+                icon: Icons.trending_down,
+              ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: const TextStyle(fontSize: 11, color: Colors.grey), overflow: TextOverflow.ellipsis),
-                  Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: color), overflow: TextOverflow.ellipsis),
-                ],
+              child: _MetricSummaryCard(
+                title: loc.text('ingresos'),
+                amountUyu: metrics.incomeUyu,
+                amountUsd: 0.0,
+                color: Colors.green,
+                icon: Icons.trending_up,
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildIncomeVsExpenseLineChart(BuildContext context, List<MonthlyReportMetrics> history) {
-    if (history.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(16.0), child: Text('Sin datos históricos.')));
-
-    final spotsIng = <FlSpot>[];
-    final spotsGas = <FlSpot>[];
-
-    for (int i = 0; i < history.length; i++) {
-      spotsIng.add(FlSpot(i.toDouble(), history[i].incomeUyu));
-      spotsGas.add(FlSpot(i.toDouble(), history[i].expenseUyu));
-    }
-
-    final maxVal = history.fold<double>(100.0, (max, m) => m.incomeUyu > max || m.expenseUyu > max ? (m.incomeUyu > m.expenseUyu ? m.incomeUyu : m.expenseUyu) * 1.15 : max);
-
-    return Semantics(
-      label: 'Gráfico de líneas de ingresos contra gastos por mes',
-      child: Card(
-        elevation: 2,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Icon(Icons.circle, color: Colors.green, size: 10),
-                  SizedBox(width: 4),
-                  Text('Ingresos', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                  SizedBox(width: 16),
-                  Icon(Icons.circle, color: Colors.red, size: 10),
-                  SizedBox(width: 4),
-                  Text('Gastos', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                ],
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _MetricSummaryCard(
+                title: loc.text('saldo'),
+                amountUyu: metrics.balanceUyu,
+                amountUsd: 0.0,
+                color: metrics.balanceUyu >= 0 ? Colors.green : Colors.red,
+                icon: Icons.account_balance_wallet,
               ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 200,
-                child: LineChart(
-                  LineChartData(
-                    maxY: maxVal,
-                    minY: 0,
-                    titlesData: FlTitlesData(
-                      show: true,
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          getTitlesWidget: (val, meta) {
-                            final idx = val.toInt();
-                            if (idx >= 0 && idx < history.length && idx % (history.length > 6 ? 2 : 1) == 0) {
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 4.0),
-                                child: Text(AppDateUtils.formatMonthShort(history[idx].month), style: const TextStyle(fontSize: 10)),
-                              );
-                            }
-                            return const SizedBox();
-                          },
-                        ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Meses en Rojo', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      const SizedBox(height: 4),
+                      Chip(
+                        avatar: Icon(Icons.warning, size: 16, color: negativeMonths > 0 ? Colors.red : Colors.green),
+                        label: Text('$negativeMonths ${negativeMonths == 1 ? "mes" : "meses"}', style: const TextStyle(fontSize: 12)),
+                        visualDensity: VisualDensity.compact,
                       ),
-                      leftTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 40,
-                          getTitlesWidget: (val, meta) {
-                            if (val == 0) return const SizedBox();
-                            return Text('${(val / 1000).toStringAsFixed(0)}k', style: const TextStyle(fontSize: 10, color: Colors.grey));
-                          },
-                        ),
-                      ),
-                      rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                      topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                    ),
-                    borderData: FlBorderData(show: false),
-                    lineBarsData: [
-                      LineChartBarData(spots: spotsIng, isCurved: true, color: Colors.green, barWidth: 3, dotData: const FlDotData(show: false)),
-                      LineChartBarData(spots: spotsGas, isCurved: true, color: Colors.red, barWidth: 3, dotData: const FlDotData(show: false)),
                     ],
                   ),
                 ),
               ),
-            ],
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIncomeVsExpenseLineChart(BuildContext context, List<MonthlyReportMetrics> history) {
+    if (history.isEmpty) {
+      return const Card(
+        child: Padding(padding: EdgeInsets.all(16.0), child: Text('Sin datos históricos.')),
+      );
+    }
+
+    final recentHistory = history.length > 6 ? history.sublist(history.length - 6) : history;
+
+    return AspectRatio(
+      aspectRatio: 1.7,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: LineChart(
+            LineChartData(
+              gridData: const FlGridData(show: true),
+              titlesData: FlTitlesData(
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    getTitlesWidget: (val, meta) {
+                      final idx = val.toInt();
+                      if (idx >= 0 && idx < recentHistory.length) {
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 4.0),
+                          child: Text(
+                            AppDateUtils.formatMonthShort(recentHistory[idx].month),
+                            style: const TextStyle(fontSize: 10),
+                          ),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              ),
+              lineBarsData: [
+                // Linea de Ingresos (Verde)
+                LineChartBarData(
+                  spots: List.generate(recentHistory.length, (i) => FlSpot(i.toDouble(), recentHistory[i].incomeUyu)),
+                  isCurved: true,
+                  color: Colors.green,
+                  barWidth: 3,
+                  dotData: const FlDotData(show: true),
+                ),
+                // Linea de Gastos (Rojo)
+                LineChartBarData(
+                  spots: List.generate(recentHistory.length, (i) => FlSpot(i.toDouble(), recentHistory[i].expenseUyu)),
+                  isCurved: true,
+                  color: Colors.red,
+                  barWidth: 3,
+                  dotData: const FlDotData(show: true),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -267,276 +219,257 @@ class ReportsScreen extends ConsumerWidget {
   }
 
   Widget _buildMonthlyBalanceBarChart(BuildContext context, List<MonthlyReportMetrics> history) {
-    if (history.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(16.0), child: Text('Sin datos históricos.')));
-
-    return Semantics(
-      label: 'Columnas del saldo mensual',
-      child: Card(
-        elevation: 2,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: SizedBox(
-            height: 200,
-            child: BarChart(
-              BarChartData(
-                alignment: BarChartAlignment.spaceAround,
-                titlesData: FlTitlesData(
-                  show: true,
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      getTitlesWidget: (val, meta) {
-                        final idx = val.toInt();
-                        if (idx >= 0 && idx < history.length && idx % (history.length > 6 ? 2 : 1) == 0) {
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 4.0),
-                            child: Text(AppDateUtils.formatMonthShort(history[idx].month), style: const TextStyle(fontSize: 10)),
-                          );
-                        }
-                        return const SizedBox();
-                      },
-                    ),
-                  ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 40,
-                      getTitlesWidget: (val, meta) {
-                        return Text('${(val / 1000).toStringAsFixed(0)}k', style: const TextStyle(fontSize: 10, color: Colors.grey));
-                      },
-                    ),
-                  ),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                ),
-                borderData: FlBorderData(show: false),
-                barGroups: history.asMap().entries.map((e) {
-                  final idx = e.key;
-                  final m = e.value;
-                  final isPos = m.balanceUyu >= 0;
-                  return BarChartGroupData(
-                    x: idx,
-                    barRods: [
-                      BarChartRodData(
-                        toY: m.balanceUyu,
-                        color: isPos ? Colors.green : Colors.red,
-                        width: 14,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStackedCategoryExpensesChart(BuildContext context, List<MonthlyReportMetrics> history) {
-    if (history.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(16.0), child: Text('Sin datos históricos.')));
-
-    final colors = [Colors.red, Colors.blue, Colors.orange, Colors.purple, Colors.teal];
-
-    return Semantics(
-      label: 'Columnas apiladas de gastos por categoría',
-      child: Card(
-        elevation: 2,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: SizedBox(
-            height: 200,
-            child: BarChart(
-              BarChartData(
-                alignment: BarChartAlignment.spaceAround,
-                titlesData: FlTitlesData(
-                  show: true,
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      getTitlesWidget: (val, meta) {
-                        final idx = val.toInt();
-                        if (idx >= 0 && idx < history.length && idx % (history.length > 6 ? 2 : 1) == 0) {
-                          return Text(AppDateUtils.formatMonthShort(history[idx].month), style: const TextStyle(fontSize: 10));
-                        }
-                        return const SizedBox();
-                      },
-                    ),
-                  ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 40,
-                      getTitlesWidget: (val, meta) => Text('${(val / 1000).toStringAsFixed(0)}k', style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                    ),
-                  ),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                ),
-                borderData: FlBorderData(show: false),
-                barGroups: history.asMap().entries.map((e) {
-                  final idx = e.key;
-                  final m = e.value;
-                  double runningY = 0.0;
-                  final stackItems = <BarChartRodStackItem>[];
-                  int cIdx = 0;
-
-                  m.expensesByCategory.forEach((cat, uyuCents) {
-                    final val = uyuCents / 100.0;
-                    stackItems.add(BarChartRodStackItem(runningY, runningY + val, colors[cIdx % colors.length]));
-                    runningY += val;
-                    cIdx++;
-                  });
-
-                  return BarChartGroupData(
-                    x: idx,
-                    barRods: [
-                      BarChartRodData(
-                        toY: m.expenseUyu,
-                        rodStackItems: stackItems.isNotEmpty ? stackItems : [BarChartRodStackItem(0, m.expenseUyu, Colors.red)],
-                        width: 14,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStackedCardsChart(BuildContext context, List<MonthlyReportMetrics> history) {
-    if (history.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(16.0), child: Text('Sin datos históricos.')));
-
-    final cardColors = [Colors.indigo, Colors.blue, Colors.teal, Colors.amber, Colors.deepOrange, Colors.purple];
-
-    return Semantics(
-      label: 'Columnas apiladas de tarjetas por mes',
-      child: Card(
-        elevation: 2,
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: SizedBox(
-            height: 200,
-            child: BarChart(
-              BarChartData(
-                alignment: BarChartAlignment.spaceAround,
-                titlesData: FlTitlesData(
-                  show: true,
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      getTitlesWidget: (val, meta) {
-                        final idx = val.toInt();
-                        if (idx >= 0 && idx < history.length && idx % (history.length > 6 ? 2 : 1) == 0) {
-                          return Text(AppDateUtils.formatMonthShort(history[idx].month), style: const TextStyle(fontSize: 10));
-                        }
-                        return const SizedBox();
-                      },
-                    ),
-                  ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 40,
-                      getTitlesWidget: (val, meta) => Text('${(val / 1000).toStringAsFixed(0)}k', style: const TextStyle(fontSize: 10, color: Colors.grey)),
-                    ),
-                  ),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                ),
-                borderData: FlBorderData(show: false),
-                barGroups: history.asMap().entries.map((e) {
-                  final idx = e.key;
-                  final m = e.value;
-                  double runningY = 0.0;
-                  final stackItems = <BarChartRodStackItem>[];
-                  int cardIdx = 0;
-
-                  m.expensesByCard.forEach((card, uyuCents) {
-                    final val = uyuCents / 100.0;
-                    stackItems.add(BarChartRodStackItem(runningY, runningY + val, cardColors[cardIdx % cardColors.length]));
-                    runningY += val;
-                    cardIdx++;
-                  });
-
-                  return BarChartGroupData(
-                    x: idx,
-                    barRods: [
-                      BarChartRodData(
-                        toY: m.cardExpenseUyuCentavos / 100.0,
-                        rodStackItems: stackItems.isNotEmpty ? stackItems : [BarChartRodStackItem(0, m.cardExpenseUyuCentavos / 100.0, Colors.indigo)],
-                        width: 14,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                      ),
-                    ],
-                  );
-                }).toList(),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildIncomeByPersonTable(BuildContext context, MonthlyReportMetrics? metrics) {
-    if (metrics == null || metrics.incomeByPersonAndOrigin.isEmpty) {
+    if (history.isEmpty) {
       return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(16.0),
-          child: Text('No hay registros de ingresos para desglose.'),
-        ),
+        child: Padding(padding: EdgeInsets.all(16.0), child: Text('Sin datos históricos.')),
       );
     }
 
-    return Card(
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          children: metrics.incomeByPersonAndOrigin.entries.map((personEntry) {
-            final person = personEntry.key;
-            final concepts = personEntry.value;
-            final totalCents = concepts.values.fold<int>(0, (sum, val) => sum + val);
+    final recentHistory = history.length > 6 ? history.sublist(history.length - 6) : history;
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(person, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                    Text(
-                      CurrencyFormatter.formatUyu(totalCents / 100.0),
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green),
+    return AspectRatio(
+      aspectRatio: 1.7,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: BarChart(
+            BarChartData(
+              gridData: const FlGridData(show: true),
+              titlesData: FlTitlesData(
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    getTitlesWidget: (val, meta) {
+                      final idx = val.toInt();
+                      if (idx >= 0 && idx < recentHistory.length) {
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 4.0),
+                          child: Text(
+                            AppDateUtils.formatMonthShort(recentHistory[idx].month),
+                            style: const TextStyle(fontSize: 10),
+                          ),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              ),
+              barGroups: List.generate(recentHistory.length, (i) {
+                final saldo = recentHistory[i].balanceUyu;
+                return BarChartGroupData(
+                  x: i,
+                  barRods: [
+                    BarChartRodData(
+                      toY: saldo,
+                      color: saldo >= 0 ? Colors.green : Colors.red,
+                      width: 14,
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ],
+                );
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryExpensePieChart(BuildContext context, Map<String, int>? expensesByCategory) {
+    if (expensesByCategory == null || expensesByCategory.isEmpty) {
+      return const Card(
+        child: Padding(padding: EdgeInsets.all(16.0), child: Text('Sin datos históricos.')),
+      );
+    }
+
+    final double total = expensesByCategory.values.fold(0.0, (sum, val) => sum + (val / 100.0));
+    final colors = [Colors.indigo, Colors.teal, Colors.orange, Colors.purple, Colors.red, Colors.blue];
+
+    int colorIdx = 0;
+    final sections = expensesByCategory.entries.map((entry) {
+      final amountUyu = entry.value / 100.0;
+      final percentage = total > 0 ? (amountUyu / total) * 100 : 0.0;
+      final color = colors[colorIdx % colors.length];
+      colorIdx++;
+
+      return PieChartSectionData(
+        color: color,
+        value: amountUyu,
+        title: '${percentage.toStringAsFixed(0)}%',
+        radius: 50,
+        titleStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+      );
+    }).toList();
+
+    return AspectRatio(
+      aspectRatio: 1.7,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Row(
+            children: [
+              Expanded(
+                child: PieChart(
+                  PieChartData(
+                    sections: sections,
+                    centerSpaceRadius: 30,
+                    sectionsSpace: 2,
+                  ),
                 ),
-                const SizedBox(height: 4),
-                ...concepts.entries.map((e) {
+              ),
+              const SizedBox(width: 12),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: expensesByCategory.entries.map((entry) {
                   return Padding(
-                    padding: const EdgeInsets.only(left: 12.0, top: 2.0, bottom: 2.0),
+                    padding: const EdgeInsets.symmetric(vertical: 2.0),
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('• ${e.key}', style: const TextStyle(fontSize: 13, color: Colors.grey)),
-                        Text(
-                          CurrencyFormatter.formatUyu(e.value / 100.0),
-                          style: const TextStyle(fontSize: 13, color: Colors.grey),
-                        ),
+                        const Icon(Icons.circle, size: 10, color: Colors.indigo),
+                        const SizedBox(width: 4),
+                        Text('${entry.key}: ${CurrencyFormatter.formatUyu(entry.value / 100.0)}', style: const TextStyle(fontSize: 11)),
                       ],
                     ),
                   );
-                }),
-                const Divider(),
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardMonthlyBarChart(BuildContext context, List<MonthlyReportMetrics> history) {
+    if (history.isEmpty) {
+      return const Card(
+        child: Padding(padding: EdgeInsets.all(16.0), child: Text('Sin datos históricos.')),
+      );
+    }
+
+    final recentHistory = history.length > 6 ? history.sublist(history.length - 6) : history;
+
+    return AspectRatio(
+      aspectRatio: 1.7,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: BarChart(
+            BarChartData(
+              gridData: const FlGridData(show: true),
+              titlesData: FlTitlesData(
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    getTitlesWidget: (val, meta) {
+                      final idx = val.toInt();
+                      if (idx >= 0 && idx < recentHistory.length) {
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 4.0),
+                          child: Text(
+                            AppDateUtils.formatMonthShort(recentHistory[idx].month),
+                            style: const TextStyle(fontSize: 10),
+                          ),
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ),
+                rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              ),
+              barGroups: List.generate(recentHistory.length, (i) {
+                return BarChartGroupData(
+                  x: i,
+                  barRods: [
+                    BarChartRodData(
+                      toY: recentHistory[i].expenseUyu,
+                      color: Colors.indigo,
+                      width: 14,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ],
+                );
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIncomeByPersonCards(BuildContext context, Map<String, Map<String, int>>? incomeByPerson) {
+    if (incomeByPerson == null || incomeByPerson.isEmpty) {
+      return const Card(
+        child: Padding(padding: EdgeInsets.all(16.0), child: Text('Sin datos históricos.')),
+      );
+    }
+
+    return Column(
+      children: incomeByPerson.entries.map((entry) {
+        final totalPersonCentavos = entry.value.values.fold(0, (sum, val) => sum + val);
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            leading: const CircleAvatar(
+              backgroundColor: Colors.green,
+              child: Icon(Icons.person, color: Colors.white, size: 20),
+            ),
+            title: Text(entry.key, style: const TextStyle(fontWeight: FontWeight.bold)),
+            trailing: Text(
+              CurrencyFormatter.formatUyu(totalPersonCentavos / 100.0),
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.green),
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+}
+
+class _MetricSummaryCard extends StatelessWidget {
+  final String title;
+  final double amountUyu;
+  final double amountUsd;
+  final Color color;
+  final IconData icon;
+
+  const _MetricSummaryCard({
+    required this.title,
+    required this.amountUyu,
+    required this.amountUsd,
+    required this.color,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color), overflow: TextOverflow.ellipsis),
+                ),
               ],
-            );
-          }).toList(),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              CurrencyFormatter.formatPair(amountUyu, amountUsd),
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: color),
+            ),
+          ],
         ),
       ),
     );

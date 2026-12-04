@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/localization/localization_service.dart';
 import '../domain/goal.dart';
 import 'goals_controller.dart';
 import '../../hogar/presentation/household_controller.dart';
@@ -86,6 +87,9 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(languageProvider);
+    final loc = LocalizationService();
+
     return AlertDialog(
       title: Row(
         children: [
@@ -93,7 +97,7 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              widget.goal != null ? 'Editar Meta' : 'Nueva Meta',
+              widget.goal != null ? loc.text('editar_meta') : loc.text('nueva_meta'),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               overflow: TextOverflow.ellipsis,
             ),
@@ -109,14 +113,14 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
             children: [
               TextFormField(
                 controller: _titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Título de la Meta (Ej: Vacaciones 2026) *',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: '${loc.text("titulo_meta")} *',
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (val) => val == null || val.trim().isEmpty ? 'Ingrese un título' : null,
               ),
               const SizedBox(height: 16),
-              const Text('Moneda de la Meta:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              Text(loc.text('moneda_meta'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
               const SizedBox(height: 8),
               SegmentedButton<String>(
                 segments: const [
@@ -131,9 +135,9 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
                 TextFormField(
                   controller: _targetUyuController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Monto Objetivo en Pesos (\$) *',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: '${loc.text("monto_objetivo")} (\$)',
+                    border: const OutlineInputBorder(),
                     prefixText: r'$ ',
                   ),
                 )
@@ -141,9 +145,9 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
                 TextFormField(
                   controller: _targetUsdController,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Monto Objetivo en Dólares (U\$S) *',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: '${loc.text("monto_objetivo")} (U\$S)',
+                    border: const OutlineInputBorder(),
                     prefixText: r'U$S ',
                   ),
                 ),
@@ -154,11 +158,11 @@ class _GoalFormDialogState extends ConsumerState<GoalFormDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: Text(loc.text('cancelar')),
         ),
         ElevatedButton(
           onPressed: _save,
-          child: const Text('Guardar'),
+          child: Text(loc.text('guardar')),
         ),
       ],
     );

@@ -30,7 +30,7 @@ void main() {
       expect(find.textContaining('Mes Elegido'), findsOneWidget);
       expect(find.text('Gastos Total'), findsOneWidget);
       expect(find.text('Ingresos Total'), findsOneWidget);
-      expect(find.text('Gastos del Mes por Categoría'), findsOneWidget);
+      expect(find.textContaining('Gastos por Categoría'), findsOneWidget);
       expect(find.text('Ingresos del Mes por Persona'), findsOneWidget);
       expect(find.textContaining('Mes Siguiente'), findsOneWidget);
     });
