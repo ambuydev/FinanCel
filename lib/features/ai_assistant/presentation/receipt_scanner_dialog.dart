@@ -128,7 +128,7 @@ class _ReceiptScannerDialogState extends ConsumerState<ReceiptScannerDialog> {
               const SizedBox(height: 20),
               const CircularProgressIndicator(),
               const SizedBox(height: 16),
-              const Text('Analizando imagen del ticket con Gemini Vision...', style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const Text('Analizando imagen con Gemini 1.5 Flash Vision...', style: TextStyle(fontSize: 12, color: Colors.grey)),
               const SizedBox(height: 20),
             ] else if (_capturedFile == null) ...[
               const Text(
@@ -184,7 +184,49 @@ class _ReceiptScannerDialogState extends ConsumerState<ReceiptScannerDialog> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: (res?.processedByAi == true) ? Colors.green.shade100 : Colors.amber.shade100,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              res?.processedByAi == true ? Icons.auto_awesome : Icons.flash_on,
+                              size: 14,
+                              color: res?.processedByAi == true ? Colors.green.shade900 : Colors.amber.shade900,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              res?.processedByAi == true ? 'PROCESADO CON FIREBASE AI LOGIC (financel-a6ef8)' : 'PROCESADO CON OCR LOCAL',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: res?.processedByAi == true ? Colors.green.shade900 : Colors.amber.shade900,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (res?.aiErrorMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.red.shade300),
+                          ),
+                          child: Text(
+                            'Aviso API Gemini: ${res!.aiErrorMessage}',
+                            style: TextStyle(fontSize: 10, color: Colors.red.shade900, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
                       Text('Comercio: ${res?.merchantName}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                       if (res?.projectId != null)
                         Text('Proyecto ID: ${res?.projectId}', style: const TextStyle(fontSize: 11, color: Colors.indigo)),

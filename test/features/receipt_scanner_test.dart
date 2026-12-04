@@ -4,6 +4,22 @@ import 'package:financel/features/proyectos/domain/project.dart';
 
 void main() {
   group('ReceiptScannerService Tests', () {
+    test('parses Devoto receipt stripping ADENDA promotional section and dates', () {
+      const rawText = 'Devoto\nDEVOTO HNOS S.A. RUT 210297450018\n30/11/2026\nTOTAL : \$ 2086.54\nTarjeta Credito/Debito \$ 2086.54\nPago total \$ 2086.54\nADENDA\nVT:21184\nBENEFICIOS POR PROMOCION\nHipermas Noviembre 2026\nDescuento: 32.00';
+      final receipt = ReceiptScannerService.parseReceiptText(rawText);
+
+      expect(receipt.merchantName, equals('Devoto'));
+      expect(receipt.amountUyu, equals(2086.54));
+    });
+
+    test('parses Movie Portones POS ticket ignoring EMV AID chip code A0000000031010', () {
+      const rawText = 'VENTA VISA\nMOVIE PORTONES\nPORTONES SHOPPING\nAut.: 461662\nNo Fact.: 3741000\nTOTAL:\t\$ 400.00\nVISA CREDITO\tA0000000031010\n*** COPIA CLIENTE ***';
+      final receipt = ReceiptScannerService.parseReceiptText(rawText);
+
+      expect(receipt.merchantName, equals('Movie Portones'));
+      expect(receipt.amountUyu, equals(400.0));
+    });
+
     test('parses KService receipt with Spanish formatted total A Pagar 2.646,57', () {
       const rawText = 'KService\nwww.kservice.uy\nSmartwatch Reloj Redmi 6 Lite\nTotal A Pagar: \$ 2.646,57';
       final receipt = ReceiptScannerService.parseReceiptText(rawText);
